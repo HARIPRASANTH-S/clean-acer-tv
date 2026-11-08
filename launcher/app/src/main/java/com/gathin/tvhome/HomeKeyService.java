@@ -81,6 +81,8 @@ public class HomeKeyService extends AccessibilityService {
     private Map<Integer, String> frontAppKeys = Collections.emptyMap();
     private Map<Integer, String> frontAppScancodes = Collections.emptyMap();
     private String frontPackage = "";
+    /** How long Home must be held to close the opened apps (Cleaner) as well. */
+    private static final long CLOSE_APPS_HOLD_MS = 600;
     /** power_on_home_always: Home at every power-on, not only over Live TV. */
     private boolean powerOnAlways;
     /** power_on_home: re-arms after the screen turns on; null unless the key is on. */
@@ -283,6 +285,13 @@ public class HomeKeyService extends AccessibilityService {
         }
         if (RemoteKeys.handle(this, event, inFront(appKeys, frontAppKeys, event.getKeyCode()),
                 holdAppKeys.get(event.getKeyCode()))) return true;
+        // Home held for CLOSE_APPS_HOLD_MS: close the apps you opened (Cleaner), then Home as usual below. Timed on
+        // release, since many remotes send no key repeats.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()
+                && event.getEventTime() - event.getDownTime() >= CLOSE_APPS_HOLD_MS
+                && getResources().getBoolean(R.bool.cleaner_enabled)) {
+            Cleaner.closeAllAsync(this, null);
+        }
         // home_long_press_home: Android never sees the Home key, so a held press cannot turn into ALL_APPS.
         if (homeLongPressHome && event.getKeyCode() == KeyEvent.KEYCODE_HOME) {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) openHome();

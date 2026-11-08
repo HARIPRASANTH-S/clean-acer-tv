@@ -550,4 +550,30 @@
     <!-- Tiles drawn from the app's icon and name instead of its banner (for banners that crop badly). -->
     <string-array name="icon_tiles" translatable="false">
     </string-array>
+
+    <!-- Close apps: a round pill at the start of the top bar, and Home held for 600 ms while HomeKeyService is on,
+         force-stop the apps you opened that still run in the background. Android lets no app stop another, so it
+         goes through the TV's own adb on 127.0.0.1 (cleaner_adb_port): USB debugging must stay on, and the first
+         use shows "Allow USB debugging?" on the TV (tick Always allow). false hides the pill and the long press. -->
+    <bool name="cleaner_enabled">true</bool>
+    <integer name="cleaner_adb_port">5555</integer>
+    <!-- Apps with a tile that Close apps never stops. This launcher and live_tv_package are always kept. -->
+    <string-array name="cleaner_keep" translatable="false">
+        <item>com.android.tv.settings</item>
+        <item>com.android.vending</item>
+        <!-- TCL: Bluetooth remote, setup, settings, quick panel and notices, which have tiles but are not apps you
+             open. Stopping the remote service can drop the remote until it reconnects. -->
+        <item>com.tcl.tcl_bt_rcu_service</item>
+        <item>com.tcl.initsetup</item>
+        <item>com.tcl.settings</item>
+        <item>com.tcl.dashboard</item>
+        <item>com.tcl.messagebox</item>
+        <item>com.tcl.suspension</item>
+        <item>com.tcl.useragreement</item>
+        <!-- Acer/MOKA: USB media playback and the firmware and remote updaters. -->
+        <item>com.apps.usbmediaplayer</item>
+        <item>com.apps.ota</item>
+        <item>com.apps.authota</item>
+        <item>com.realsil.ota</item>
+    </string-array>
 </resources>
