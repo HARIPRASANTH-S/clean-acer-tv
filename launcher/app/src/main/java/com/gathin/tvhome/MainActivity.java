@@ -184,6 +184,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private TextView greeting;
     private View clockBlock;
     private View btnInputs;
+    /** Close apps pill (Cleaner) and its last scan; cleanupSeq drops the results of superseded scans. */
+    private TextView btnCleanup;
+    private TextView cleanupHint;
+    private Cleaner.Result cleanupState;
+    private boolean cleanerBusy;
+    private int cleanupSeq;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
     private TextView btnWifi;
@@ -924,6 +930,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             showSettingsMenu();
             return true;
         });
+        btnCleanup = findViewById(R.id.btnCleanup);
+        cleanupHint = findViewById(R.id.cleanupHint);
+        // Not with top_menu: that bar is a single gear.
+        if (getResources().getBoolean(R.bool.cleaner_enabled) && !cfg.topMenu) {
+            btnCleanup.setVisibility(View.VISIBLE);
+            btnCleanup.setOnClickListener(v -> closeApps());
+            showCleanup();
+        }
 
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
@@ -936,12 +950,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
                 return true;
             }
-            int firstButton = btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
+            int firstButton = btnCleanup.getVisibility() == View.VISIBLE ? R.id.btnCleanup
+                    : btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
             int leftButton = rtlMenuBar ? R.id.btnSettings : firstButton;
             int rightButton = rtlMenuBar ? firstButton : R.id.btnSettings;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v.getId() == leftButton;
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
+        btnCleanup.setOnKeyListener(pillKeys);
         btnInputs.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
@@ -958,6 +974,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start());
             }
         }
+        btnCleanup.setOnFocusChangeListener((view, focused) -> {
+            if (advancedEffects) {
+                view.animate().scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
+                        .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start();
+            }
+            showCleanup();
+        });
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
 
         // Hide the glass when focus leaves the tiles.
@@ -1173,6 +1196,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateInputsButton();
             pillsShown = true;
         }
+        refreshCleanup();
         if (showStats) startStats();
         if (gameDay != null) gameDay.start();
         sky.update();
@@ -2639,6 +2663,59 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         buttons.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> align.run());
     }
 
+    /** Counts the open apps for the Close apps pill, off the main thread (it goes through adb). */
+    private void refreshCleanup() {
+        if (btnCleanup == null || btnCleanup.getVisibility() != View.VISIBLE || cleanerBusy) return;
+        final int seq = ++cleanupSeq;
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            Cleaner.Result r = Cleaner.scan(app);
+            handler.post(() -> {
+                if (seq != cleanupSeq || cleanerBusy) return; // a newer scan or a close is under way
+                cleanupState = r;
+                showCleanup();
+            });
+        }, "cleaner-scan").start();
+    }
+
+    /**
+     * The pill is a round icon button, bright while apps are open and dimmed when there is nothing to close;
+     * "Close 4 apps · 386 MB" shows in cleanupHint under it while it has focus.
+     */
+    private void showCleanup() {
+        Cleaner.Result r = cleanupState;
+        boolean known = r != null && r.error == null;
+        boolean any = known && !r.labels.isEmpty();
+        btnCleanup.setAlpha(any || !known || cleanerBusy ? 1f : 0.5f);
+        String hint = cleanerBusy ? getString(R.string.cleaner_working)
+                : any ? r.summary(this) : getString(known ? R.string.cleaner_idle : R.string.cleaner_label);
+        cleanupHint.setText(hint);
+        boolean show = btnCleanup.hasFocus();
+        if (show) {
+            // Under the pill, start edges aligned (both in root coordinates).
+            btnCleanup.post(() -> {
+                int[] pill = new int[2], rootXY = new int[2];
+                btnCleanup.getLocationInWindow(pill);
+                root.getLocationInWindow(rootXY);
+                cleanupHint.setX(pill[0] - rootXY[0] + 12 * density);
+                cleanupHint.setY(pill[1] - rootXY[1] + btnCleanup.getHeight() + 12 * density);
+            });
+        }
+        cleanupHint.animate().alpha(show ? 1f : 0f).setDuration(150).start();
+    }
+
+    private void closeApps() {
+        if (cleanerBusy) return;
+        cleanerBusy = true;
+        showCleanup();
+        Cleaner.closeAllAsync(this, r -> {
+            cleanerBusy = false;
+            cleanupSeq++;
+            cleanupState = r.error != null ? r : new Cleaner.Result();
+            showCleanup();
+        });
+    }
+
     /** The first top-bar button after Inputs that is shown, in bar order (top_bar_apps, the network pill, ...); Settings is always there. */
     private View firstTopButton() {
         ViewGroup bar = findViewById(R.id.topButtons);
@@ -2649,7 +2726,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int n = bar.getChildCount();
         for (int k = 0; k < n; k++) {
             View button = bar.getChildAt(rtl ? n - 1 - k : k);
-            if (button != btnInputs && button.getVisibility() == View.VISIBLE) return button;
+            if (button != btnInputs && button != btnCleanup && button.getVisibility() == View.VISIBLE) return button;
         }
         return findViewById(R.id.btnSettings);
     }
