@@ -506,6 +506,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         inputUriScheme = cfg.inputUriScheme;
         sourcePanelService = cfg.sourcePanelService;
         sourcePanelAction = cfg.sourcePanelAction;
+        // Debloat keeper (config.xml keeper_*): a pass now too, which covers a fresh install and the first prompt.
+        Keeper.schedule(this, false);
         sourcePanelExtra = cfg.sourcePanelExtra;
         coocaaSources = cfg.coocaaSources;
 
