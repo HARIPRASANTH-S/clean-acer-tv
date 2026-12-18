@@ -7,6 +7,7 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -20,12 +21,12 @@ import java.util.function.Consumer;
 
 /**
  * "Close apps": finds the apps you opened that are still running in the background and force-stops them,
- * to give a 2 GB TV its memory back. Used by the top-bar pill and by a long press on Home (HomeKeyService).
+ * to give a low-memory TV its memory back. Used by the top-bar pill and by a long press on Home (HomeKeyService).
  *
  * An app counts when it has a tile in the launcher (a TV or phone launcher entry) and has a running
  * process. This launcher, the Live TV app and everything in cleaner_keep (config.xml) are never closed.
- * Android 14 does not let one app stop another, so this goes through the TV's own adb ({@link AdbLocal}),
- * like {@link Keeper}; it needs USB debugging on and this app's key accepted.
+ * Android does not let one app stop another, so this goes through the TV's own adb ({@link AdbLocal}),
+ * like the adb shell would; it needs USB debugging on and this app's key accepted.
  */
 final class Cleaner {
 
@@ -77,7 +78,7 @@ final class Cleaner {
     private static Result run(Context ctx, boolean close) {
         Result r = new Result();
         Map<String, String> candidates = candidates(ctx);
-        try (AdbLocal adb = AdbLocal.connect(ctx, ctx.getResources().getInteger(R.integer.keeper_adb_port), 30_000)) {
+        try (AdbLocal adb = AdbLocal.connect(ctx, ctx.getResources().getInteger(R.integer.cleaner_adb_port), 30_000)) {
             // Resident memory per process; app processes are named after their package, sub-processes "pkg:name".
             Map<String, Long> kbByPackage = new LinkedHashMap<>();
             for (String line : adb.shell("ps -A -o RSS,ARGS").split("\n")) {
@@ -98,6 +99,7 @@ final class Cleaner {
             }
         } catch (Exception e) {
             r.error = e.toString();
+            Log.w("Cleaner", "adb on 127.0.0.1 failed", e);
         }
         return r;
     }
@@ -107,8 +109,9 @@ final class Cleaner {
         Resources res = ctx.getResources();
         Set<String> keep = new HashSet<>(Arrays.asList(res.getStringArray(R.array.cleaner_keep)));
         keep.add(ctx.getPackageName());
-        String liveTv = res.getString(R.string.live_tv_package);
-        if (!liveTv.isEmpty()) keep.add(liveTv);
+        // The Live TV app as set on this TV (config.json overrides config.xml), so a tuner is never cut off.
+        String liveTv = Config.load(ctx).liveTvPackage;
+        if (liveTv != null && !liveTv.isEmpty()) keep.add(liveTv);
 
         PackageManager pm = ctx.getPackageManager();
         Map<String, String> out = new LinkedHashMap<>();

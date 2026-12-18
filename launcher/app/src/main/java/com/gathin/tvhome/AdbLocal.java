@@ -22,18 +22,27 @@ import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.Signature;
+import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.RSAPublicKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 
 /**
  * Just enough of the ADB wire protocol to run shell commands against the TV's own adbd on
- * 127.0.0.1:5555, the port USB debugging opens on many TVs. This is how {@link Keeper} gets the
- * shell-level rights (pm disable-user, appops, set-home-activity) an ordinary app does not have.
+ * 127.0.0.1:5555, the port USB debugging opens on many TVs. This is how {@link Cleaner} gets the
+ * shell-level rights (ps, am force-stop) an ordinary app does not have.
  *
  * The app keeps its own RSA key in its private files. The first connection shows the TV's
  * "Allow USB debugging?" prompt for that key; after "Always allow" it connects silently.
+ *
+ * Some firmware never shows that prompt for a connection from the TV itself (TCL Android TV 11: adbd logs
+ * "prompt currently pending, skipping" and nothing appears). There, hand the app a key the TV already trusts,
+ * such as your computer's: push the PEM private key to the app's external files as {@value #IMPORT_NAME}
+ * (adb push ~/.android/adbkey /sdcard/Android/data/com.gathin.tvhome/files/adbkey). The next connection moves
+ * it into private storage, replacing the app's own key, and deletes the pushed copy.
  */
 final class AdbLocal implements Closeable {
     private static final int CNXN = 0x4e584e43, AUTH = 0x48545541, OPEN = 0x4e45504f,
@@ -172,10 +181,36 @@ final class AdbLocal implements Closeable {
         return le;
     }
 
+    /** File name a trusted key is pushed under, in the app's external files directory. */
+    static final String IMPORT_NAME = "adbkey";
+
+    /** An adb private key as adb writes it (PEM, PKCS#8 "PRIVATE KEY"), with its public half derived from it. */
+    private static KeyPair importPem(KeyFactory kf, String pem) throws GeneralSecurityException {
+        String body = pem.replaceAll("-----[A-Z ]+-----", "").replaceAll("\\s", "");
+        PrivateKey key = kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.decode(body, Base64.DEFAULT)));
+        RSAPrivateCrtKey crt = (RSAPrivateCrtKey) key;
+        PublicKey pub = kf.generatePublic(new RSAPublicKeySpec(crt.getModulus(), crt.getPublicExponent()));
+        return new KeyPair(pub, key);
+    }
+
     private static KeyPair loadOrCreateKey(Context ctx) throws IOException, GeneralSecurityException {
         File priv = new File(ctx.getNoBackupFilesDir(), "adbkey");
         File pub = new File(ctx.getNoBackupFilesDir(), "adbkey.pub");
         KeyFactory kf = KeyFactory.getInstance("RSA");
+        File external = ctx.getExternalFilesDir(null);
+        File pushed = external == null ? null : new File(external, IMPORT_NAME);
+        if (pushed != null && pushed.isFile()) {
+            try {
+                KeyPair kp = importPem(kf, new String(Files.readAllBytes(pushed.toPath()), StandardCharsets.US_ASCII));
+                Files.write(priv.toPath(), kp.getPrivate().getEncoded());
+                Files.write(pub.toPath(), kp.getPublic().getEncoded());
+                return kp;
+            } finally {
+                // Never leave a private key in shared storage, imported or not.
+                //noinspection ResultOfMethodCallIgnored
+                pushed.delete();
+            }
+        }
         if (priv.exists() && pub.exists()) {
             return new KeyPair(kf.generatePublic(new X509EncodedKeySpec(Files.readAllBytes(pub.toPath()))),
                     kf.generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(priv.toPath()))));

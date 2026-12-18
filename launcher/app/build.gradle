@@ -7,11 +7,23 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.gathin.tvhome'
+        // Opt-in identity for firmware with a package-name HOME allowlist.
+        // Xiaomi: docs/devices/xiaomi-mitv-aetp0-dofus.md (com.ts.launcher).
+        // ColorOS TV: docs/devices/oppo-k9-55-oppocnm632.md (com.oneplus.tv.launcher2).
+        applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName '2.2'
+        versionCode 16
+        versionName '3.7'
+        // BOOT_LISTING=1 (build-and-install): builds BootListing enabled, for Hisense's Launch Management (#3304).
+        manifestPlaceholders = [
+            bootListing: providers.gradleProperty('bootListing').getOrElse('false'),
+            // On Xiaomi MFTP0 (Android 9) PowerManagerService's STR handler force-stops every
+            // process whose name has no colon. Running the launcher in a private ":home" process
+            // makes canBeKilledBySTR return false, so it survives standby (#1434).
+            // Default: the applicationId (system default, a no-op); override with :home for MFTP0.
+            launcherProcessName: providers.gradleProperty('launcherProcessName').getOrElse(providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')),
+        ]
     }
 
     buildTypes {
@@ -22,6 +34,14 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
             signingConfig signingConfigs.debug
+        }
+    }
+
+    packagingOptions {
+        resources {
+            // Kotlin metadata pulled in by AndroidX's dependencies. This launcher is plain Java and never reads it;
+            // leaving it out saves about 14 KB of every install.
+            excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
         }
     }
 

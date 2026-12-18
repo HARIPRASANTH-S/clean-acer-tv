@@ -54,7 +54,7 @@ not resolved in spec 1 and make the card invalid, so a card is not localisable i
 | :- | :- | :- |
 | `spec` | yes | Decimal integer. This launcher reads spec `1`. Any other value: the card is ignored, with one log line. |
 | `label` | yes | 1 to 24 characters from `A-Z a-z 0-9` space `. & + ' -`, no leading or trailing space, at least one letter or digit. See the reserved names below. |
-| `caption` | no | Up to 32 characters from the same set. Shown after the label while the card is focused in the grid. The name line under the tile is one line; label and caption together show about 26 characters on a 4 column grid, so keep the caption to a few words. |
+| `caption` | no | Up to 32 characters from the same set, no leading or trailing space. Shown after the label while the card is focused in the grid. The name line under the tile is one line; label and caption together show about 26 characters on a 4 column grid, so keep the caption to a few words. |
 | `accent` | no | `#RRGGBB`. The ambient glow colour while the card is focused in the dock. |
 
 The resource compiler stores some attribute values in a typed form; the launcher accepts the forms
@@ -72,8 +72,10 @@ A label is rejected when:
 - it contains `verified` or `official` anywhere: words that imply endorsement are reserved, and
   nothing a module declares is ever presented as endorsed (the same two words are refused in the
   caption);
-- it is one of the names the launcher's own UI uses, in English or in the TV's language:
-  `Home`, `Settings`, `Inputs`, `Wi-Fi`, `Live TV`, `Default home`, `Clock`, `cleanyourtv`, `tv-vibehack`;
+- it is one of the names the launcher's own UI uses, in English or in the TV's language: what its
+  pills and dialogs say (`Home`, `Settings`, `Inputs`, `Wi-Fi`, `Live TV`, `App library`,
+  `Choose default home`), the name of the clock screensaver in the TV's screensaver picker (`Clock`),
+  `Default home` word for word, and the two project names `cleanyourtv` and `tv-vibehack`;
 - it names an input the Inputs menu shows: `HDMI` and anything starting with it, `AV`;
 - while the prompt is due (a new card, or one whose signing key or label changed): it equals the label of
   another app installed on this TV (the names on the home screen), or the app's own label equals
@@ -135,8 +137,10 @@ any violation drops that one card, with a log line and no other effect.
    next to it. A package in `hidden_apps` (`config.xml`) shows neither a tile nor a card. A package in
    `dock_apps` gets its card in that dock slot. Other cards sort right after the configured dock apps
    and before the alphabetical grid, by label. On the default configuration, four dock apps and four
-   columns, that is the first grid tile. With fewer `dock_apps` than columns, a shown card fills the
-   empty dock slot, since the dock is simply the first row. In the dock, the top shelf shows the label and the glow uses
+   columns, that is the first grid tile. With fewer `dock_apps` than columns, the free dock slots take
+   the first grid apps (`fill_dock`, on by default), so a shown card fills the free dock slot, since
+   the dock is then simply the first row; with `fill_dock` false the free slots stay empty and a
+   shown card is the first grid tile. In the dock, the top shelf shows the label and the glow uses
    the accent; in the grid, the name line under the focused tile shows the label and the caption,
    as far as they fit on one line. A card uses the app's own banner (or icon) for its artwork.
 7. Hide. A hidden card leaves the app's ordinary tile exactly as before: hiding a card never
@@ -147,7 +151,10 @@ any violation drops that one card, with a log line and no other effect.
    signing key needs no new prompt.
 9. Launch. A card launches the declaring activity by explicit component with no extras and no data,
    the same way every tile is launched. No field of a card can name an intent, a URI, a class or a
-   package. Holding OK on a card opens the app's App info page, like any tile.
+   package. Holding OK on a card opens the same tile menu a tile opens (`tile_menu`, on by default
+   since launcher 3.3: Add to dock, or Replace with another app on a tile already in the dock, both
+   with `dock_row`; then Move, Remove from Home with `app_library`, and App info where the firmware
+   has that page); with `tile_menu` off it opens the app's App info page, as it did before.
 10. Off switch. `module_cards` in `config.xml` or the `config.json` theme overlay (default `true`). When `false` the launcher never looks
     for cards, never asks, and the Module cards list only says that none are installed.
 
