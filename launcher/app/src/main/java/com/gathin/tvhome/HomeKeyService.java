@@ -92,6 +92,8 @@ public class HomeKeyService extends AccessibilityService {
     private Map<Integer, String> frontAppScancodes = Collections.emptyMap();
     /** How long Home must be held to close the opened apps (Cleaner) as well. */
     private static final long CLOSE_APPS_HOLD_MS = 600;
+    /** keep_awake_while_playing; null when it is off. */
+    private PlaybackAwake playbackAwake;
     /** power_on_home_always: Home at every power-on, not only over Live TV. */
     private boolean powerOnAlways;
     /** power_on_home: re-arms after the screen turns on; null unless the key is on. */
@@ -111,6 +113,10 @@ public class HomeKeyService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        if (getResources().getBoolean(R.bool.keep_awake_while_playing)) {
+            playbackAwake = new PlaybackAwake(this);
+            playbackAwake.start();
+        }
         settingsScancodes = getResources().getIntArray(R.array.settings_key_scancodes);
         // The service is directBootAware: Android 11 skips a service that is not while the user is still
         // locked at boot, writes accessibility_enabled=0 and, on TCL G03 firmware, never binds it after the
@@ -152,6 +158,7 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (running == this) running = null;
+        if (playbackAwake != null) playbackAwake.stop();
         handler.removeCallbacks(recheckRedirect);
         handler.removeCallbacks(stockHomeBack);
         RemoteKeys.frontPackage = "";

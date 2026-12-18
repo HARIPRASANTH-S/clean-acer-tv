@@ -11,8 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Close apps (Cleaner, AdbLocal): a socket to the TV's own adbd on 127.0.0.1, nothing leaves the TV. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Debloat keeper (Keeper, AdbLocal): runs after boot and talks to the TV's own adbd on 127.0.0.1. -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- keep_awake_while_playing (PlaybackAwake): a screen wake lock while an app plays sound. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Needed since Android 10 to read the Wi-Fi network name for the network pill. Never requested at
          runtime: build-and-install grants it with pm grant, so lint's Android 12 "ask for COARSE with
          FINE" rule does not apply here. -->
@@ -22,7 +22,8 @@
          list (ServiceRepair). Granted with pm grant by build-and-install when a helper is enabled. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
-    <!-- Only so Hisense's Launch Management can list the launcher (BootListing below); nothing runs at boot. -->
+    <!-- Hisense's Launch Management lists the launcher by it (BootListing below), and the debloat keeper (Keeper,
+         AdbLocal) runs after boot when config.xml lists packages under keeper_*. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- YaOS (Yandex TV OS): HDMI, AV and the tuner all play in com.yandex.tv.live, whose activities require
          this permission (protection level normal, so it is granted at install). Ignored on other TVs. -->

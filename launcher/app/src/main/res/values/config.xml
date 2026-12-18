@@ -594,6 +594,10 @@
          force-stop the apps you opened that still run in the background. Android lets no app stop another, so it
          goes through the TV's own adb on 127.0.0.1 (cleaner_adb_port): USB debugging must stay on, and the first
          use shows "Allow USB debugging?" on the TV (tick Always allow). false hides the pill and the long press. -->
+    <!-- Keep the screensaver away while any app plays sound (PlaybackAwake, run by HomeKeyService). For apps that
+         play video without keeping the screen on: SonyLIV and Hotstar on the Acer/MOKA Google TV. -->
+    <bool name="keep_awake_while_playing">true</bool>
+
     <bool name="cleaner_enabled">true</bool>
     <integer name="cleaner_adb_port">5555</integer>
     <!-- Apps with a tile that Close apps never stops. This launcher and live_tv_package are always kept. -->
@@ -646,8 +650,6 @@
         <item>com.google.android.youtube.tvmusic</item>
         <item>com.netflix.ninja</item>
         <item>com.amazon.amazonvideo.livingroom</item>
-        <item>com.sonyliv</item>
-        <item>in.startv.hotstar</item>
         <item>com.graymatrix.did</item>
         <item>com.suntv.sunnxt</item>
         <item>com.google.android.videos</item>
